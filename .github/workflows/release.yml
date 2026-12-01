@@ -1,0 +1,36 @@
+# Push a tag like v0.2.0 to build tile for macOS, Linux and Windows and attach it to a release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go test ./...
+      - name: Build
+        run: |
+          mkdir dist
+          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            os=${target%/*}; arch=${target#*/}; name=tile; [ "$os" = windows ] && name=tile.exe
+            mkdir -p "build/$os-$arch"
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.Version=${GITHUB_REF_NAME}" -o "build/$os-$arch/$name" ./cmd/tile
+            cp README.md LICENSE "build/$os-$arch/"
+            if [ "$os" = windows ]; then
+              (cd "build/$os-$arch" && zip -q "../../dist/tile_${os}_${arch}.zip" "$name" README.md LICENSE)
+            else
+              tar -czf "dist/tile_${os}_${arch}.tar.gz" -C "build/$os-$arch" "$name" README.md LICENSE
+            fi
+          done
+          (cd dist && sha256sum * > checksums.txt)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
