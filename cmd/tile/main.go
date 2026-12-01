@@ -89,7 +89,17 @@ func run(argv []string) error {
 		return c.run(args)
 	}
 	if argv[0] == "blog" || argv[0] == "openapi" || argv[0] == "integration" {
-		return fail("Unknown command. Run `tile help` for the %s commands.", argv[0])
+		var b strings.Builder
+		for _, c := range commands() {
+			if strings.HasPrefix(c.name, argv[0]+" ") {
+				fmt.Fprintf(&b, "  tile %-36s %s\n", c.usage, c.help)
+			}
+		}
+		if len(argv) == 1 || argv[1] == "--help" || argv[1] == "-h" || argv[1] == "help" {
+			fmt.Print("Usage:\n" + b.String())
+			return nil
+		}
+		return fail("Unknown command %q. Usage:\n%s", strings.Join(argv, " "), strings.TrimRight(b.String(), "\n"))
 	}
 	return fail("Unknown command %q. Run `tile help`.", argv[0])
 }
